@@ -1,0 +1,9 @@
+node_modules/
+data/
+*.db
+*.db-shm
+*.db-wal
+.env
+public/assets/
+.DS_Store
+Thumbs.db
