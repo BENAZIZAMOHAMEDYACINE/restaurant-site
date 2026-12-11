@@ -5,7 +5,9 @@
   "description": "Site vitrine pour restaurants et cafés, avec back-office de service (réservations, carte, appels de table).",
   "main": "src/server.js",
   "scripts": {
-    "start": "node src/server.js"
+    "start": "node --no-warnings=ExperimentalWarning src/server.js",
+    "dev": "node --watch --no-warnings=ExperimentalWarning src/server.js",
+    "db:reset": "node -e \"require('fs').rmSync('data',{recursive:true,force:true});console.log('Base supprimée : elle sera recréée au prochain démarrage.')\""
   },
   "engines": {
     "node": ">=22.5"

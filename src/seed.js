@@ -1,147 +1,16 @@
-const { DatabaseSync } = require('node:sqlite');
-const path = require('node:path');
+/**
+ * Données de démonstration : deux établissements fictifs
+ * (un café à Paris, un restaurant à Lyon), leur carte, leur FAQ
+ * et quelques réservations pour faire vivre le back-office.
+ *
+ * Pour un vrai client : remplacez ces données (ou videz la base)
+ * avant la mise en ligne. Voir README > "Adapter le site à un client".
+ */
+const { localDate } = require('./lib/dates');
 
-const fs = require('node:fs');
-
-const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
-fs.mkdirSync(DATA_DIR, { recursive: true });
-const DB_PATH = path.join(DATA_DIR, 'restaurant.db');
-const db = new DatabaseSync(DB_PATH);
-
-// Enable WAL mode and foreign keys for high performance and durability
-db.exec('PRAGMA journal_mode = WAL;');
-db.exec('PRAGMA foreign_keys = ON;');
-
-function initDatabase() {
-  // 1. Venues table
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS venues (
-      id TEXT PRIMARY KEY,
-      name TEXT NOT NULL,
-      city TEXT NOT NULL,
-      address TEXT NOT NULL,
-      tel TEXT NOT NULL,
-      tel_show TEXT NOT NULL,
-      whatsapp TEXT NOT NULL,
-      wifi_network TEXT,
-      wifi_pass TEXT,
-      manager_name TEXT,
-      emergency_tel TEXT,
-      service_note TEXT,
-      hours_json TEXT,
-      amenities_json TEXT,
-      updated_at TEXT DEFAULT CURRENT_TIMESTAMP
-    );
-  `);
-
-  // 2. Menu Items table
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS menu_items (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      venue_id TEXT NOT NULL,
-      category TEXT NOT NULL,
-      name TEXT NOT NULL,
-      description TEXT,
-      price TEXT NOT NULL,
-      is_veg INTEGER DEFAULT 0,
-      is_gluten_free INTEGER DEFAULT 0,
-      is_homemade INTEGER DEFAULT 0,
-      img TEXT,
-      allergens_json TEXT DEFAULT '[]',
-      is_sold_out INTEGER DEFAULT 0,
-      display_order INTEGER DEFAULT 0,
-      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-      updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
-      FOREIGN KEY (venue_id) REFERENCES venues(id) ON DELETE CASCADE
-    );
-  `);
-
-  // 3. Reservations table
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS reservations (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      code TEXT UNIQUE NOT NULL,
-      venue_id TEXT NOT NULL,
-      client_name TEXT NOT NULL,
-      client_email TEXT NOT NULL,
-      client_phone TEXT,
-      guest_count INTEGER NOT NULL DEFAULT 2,
-      date_time TEXT NOT NULL,
-      table_number TEXT DEFAULT 'Non assignée',
-      status TEXT NOT NULL DEFAULT 'en_attente', -- en_attente, confirme, installe, termine, annule
-      notes TEXT DEFAULT '',
-      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-      FOREIGN KEY (venue_id) REFERENCES venues(id) ON DELETE CASCADE
-    );
-  `);
-
-  // 4. Privatization requests (Devis)
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS privatizations (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      code TEXT UNIQUE NOT NULL,
-      venue_id TEXT NOT NULL,
-      client_name TEXT NOT NULL,
-      client_email TEXT NOT NULL,
-      client_phone TEXT,
-      guest_count INTEGER NOT NULL,
-      desired_date TEXT NOT NULL,
-      event_type TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'nouveau', -- nouveau, devis_envoye, confirme, refuse
-      estimated_budget TEXT,
-      notes TEXT DEFAULT '',
-      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-      FOREIGN KEY (venue_id) REFERENCES venues(id) ON DELETE CASCADE
-    );
-  `);
-
-  // 5. Service Calls / Appels tables en direct (depuis QR code)
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS service_calls (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      venue_id TEXT NOT NULL,
-      table_number INTEGER NOT NULL,
-      call_type TEXT NOT NULL, -- serveur, addition, eau, autre
-      status TEXT NOT NULL DEFAULT 'en_attente', -- en_attente, pris_en_charge, resolu
-      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-      resolved_at TEXT,
-      FOREIGN KEY (venue_id) REFERENCES venues(id) ON DELETE CASCADE
-    );
-  `);
-
-  // 6. FAQs table
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS faqs (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      venue_id TEXT NOT NULL,
-      question TEXT NOT NULL,
-      answer TEXT NOT NULL,
-      category TEXT NOT NULL,
-      display_order INTEGER DEFAULT 0,
-      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-      FOREIGN KEY (venue_id) REFERENCES venues(id) ON DELETE CASCADE
-    );
-  `);
-
-  // 7. Activity Logs table
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS activity_logs (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      venue_id TEXT,
-      action TEXT NOT NULL,
-      details TEXT,
-      created_at TEXT DEFAULT CURRENT_TIMESTAMP
-    );
-  `);
-
-  seedInitialData();
-}
-
-function seedInitialData() {
-  const count = db.prepare('SELECT COUNT(*) as c FROM venues').get().c;
-  if (count > 0) return; // Already seeded
-
-  console.log('[DB] Seeding database with venues, menus, FAQs and realistic demo records...');
+function seedDemoData(db) {
+  const count = db.prepare('SELECT COUNT(*) AS c FROM venues').get().c;
+  if (count > 0) return false;
 
   const U = (id) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=900&q=75`;
 
@@ -283,11 +152,14 @@ function seedInitialData() {
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
-  insertRes.run('RES-901', 'restaurant', 'Jean-Christophe Bernard', 'jc.bernard@example.com', '06 11 22 33 44', 4, '2026-11-20 20:00', 'Table 4', 'confirme', 'Fête d\'anniversaire - Prévoir table au calme vers la verrière');
-  insertRes.run('RES-902', 'restaurant', 'Élodie Fontaine', 'elodie.f@example.com', '06 55 44 33 22', 2, '2026-11-20 20:30', 'Table 2', 'en_attente', 'Une personne végétarienne');
-  insertRes.run('RES-903', 'restaurant', 'Marc Vaudois', 'marc.vaudois@tech.fr', '06 99 88 77 66', 6, '2026-11-20 21:00', 'Table 8', 'confirme', 'Dîner d\'équipe d\'entreprise');
-  insertRes.run('RES-904', 'cafe', 'Sophie Moreau', 'sophie.m@gmail.com', '06 12 34 56 78', 2, '2026-11-20 10:30', 'Table 3', 'confirme', 'Atelier dégustation café filtre');
-  insertRes.run('RES-905', 'restaurant', 'Antoine Mercier', 'antoine.mercier@orange.fr', '06 43 21 09 87', 2, '2026-11-21 19:30', 'Non assignée', 'en_attente', 'Demande de table près de la cheminée');
+  // Les réservations de démo sont datées par rapport à aujourd'hui,
+  // pour que le tableau de bord soit toujours "vivant" pendant une démo.
+  const day = (offset, time) => `${localDate(offset)} ${time}`;
+  insertRes.run('RES-K7Q2M9', 'restaurant', 'Jean-Christophe Bernard', 'jc.bernard@example.com', '06 11 22 33 44', 4, day(0, '20:00'), 'Table 4', 'confirme', "Fête d'anniversaire, prévoir une table au calme près de la verrière");
+  insertRes.run('RES-P3X8D4', 'restaurant', 'Élodie Fontaine', 'elodie.fontaine@example.com', '06 55 44 33 22', 2, day(0, '20:30'), 'Table 2', 'en_attente', 'Une personne végétarienne');
+  insertRes.run('RES-W5N1T6', 'restaurant', 'Marc Vaudois', 'marc.vaudois@example.com', '06 99 88 77 66', 6, day(0, '21:00'), 'Table 8', 'confirme', "Dîner d'équipe");
+  insertRes.run('RES-B9H4R2', 'cafe', 'Sophie Moreau', 'sophie.moreau@example.com', '06 12 34 56 78', 2, day(0, '10:30'), 'Table 3', 'confirme', 'Atelier dégustation café filtre');
+  insertRes.run('RES-Z2C7V5', 'restaurant', 'Antoine Mercier', 'antoine.mercier@example.com', '06 43 21 09 87', 2, day(1, '19:30'), 'Non assignée', 'en_attente', 'Demande de table près de la cheminée');
 
   // Insert initial privatization requests
   const insertPriv = db.prepare(`
@@ -295,8 +167,8 @@ function seedInitialData() {
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
-  insertPriv.run('PRIV-101', 'restaurant', 'Cabinet d\'Avocats Valmy', 'contact@valmy-avocats.fr', '04 78 12 34 56', 28, '2026-12-18', 'Repas d\'entreprise', 'devis_envoye', '3 200 €', 'Dîner de fin d\'année avec accord mets & vins du chef');
-  insertPriv.run('PRIV-102', 'cafe', 'Camille Rochefort', 'camille.rochefort@studio.com', '06 77 88 99 00', 16, '2026-12-05', 'Cocktail dînatoire', 'nouveau', '1 400 €', 'Lancement de livre d\'art avec service de café de spécialité et mignardises');
+  insertPriv.run('PRIV-M4K8Q1', 'restaurant', 'Cabinet Valmy', 'contact@example.com', '04 78 12 34 56', 28, localDate(14), 'Repas d\'entreprise', 'devis_envoye', '3 200 €', 'Dîner de fin d\'année avec accord mets & vins du chef');
+  insertPriv.run('PRIV-T6D2W8', 'cafe', 'Camille Rochefort', 'camille.rochefort@example.com', '06 77 88 99 00', 16, localDate(21), 'Cocktail dînatoire', 'nouveau', '1 400 €', 'Lancement de livre d\'art avec service de café de spécialité et mignardises');
 
   // Insert sample live service calls
   const insertCall = db.prepare(`
@@ -308,12 +180,10 @@ function seedInitialData() {
 
   // Initial Activity Log
   const log = db.prepare('INSERT INTO activity_logs (venue_id, action, details) VALUES (?, ?, ?)');
-  log.run('restaurant', 'Initialisation système', 'Base de données SQLite démarrée et prête pour le service.');
-  log.run('cafe', 'Initialisation système', 'Carte et configuration barista synchronisées.');
+  log.run('restaurant', 'Initialisation', 'Base de données créée avec les données de démonstration.');
+  log.run('cafe', 'Initialisation', 'Base de données créée avec les données de démonstration.');
 
-  console.log('[DB] Seeding completed successfully!');
+  return true;
 }
 
-initDatabase();
-
-module.exports = { db };
+module.exports = { seedDemoData };
