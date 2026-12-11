@@ -3,10 +3,22 @@
   "version": "1.0.0",
   "private": true,
   "description": "Site vitrine pour restaurants et cafés, avec back-office de service (réservations, carte, appels de table).",
+  "keywords": [
+    "restaurant",
+    "café",
+    "site vitrine",
+    "réservation",
+    "back-office",
+    "qr code",
+    "express",
+    "sqlite",
+    "react",
+    "tailwind"
+  ],
   "main": "src/server.js",
   "scripts": {
     "build": "node scripts/build.js",
-    "dev": "node scripts/build.js --watch & node --watch --no-warnings=ExperimentalWarning src/server.js",
+    "dev": "node scripts/dev.js",
     "start": "node --no-warnings=ExperimentalWarning src/server.js",
     "test": "node --test --no-warnings=ExperimentalWarning",
     "db:reset": "node -e \"require('fs').rmSync('data',{recursive:true,force:true});console.log('Base supprimée : elle sera recréée au prochain démarrage.')\""
@@ -16,14 +28,14 @@
   },
   "license": "UNLICENSED",
   "dependencies": {
-    "@fontsource-variable/bricolage-grotesque": "^5.3.1",
-    "express": "^5.1.0",
-    "qrcode": "^1.5.4",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "express": "^5.1.0"
   },
   "devDependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.1",
     "esbuild": "^0.28.2",
+    "qrcode": "^1.5.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
     "tailwindcss": "^3.4.19"
   }
 }
