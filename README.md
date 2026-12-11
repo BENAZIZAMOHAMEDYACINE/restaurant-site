@@ -1,5 +1,10 @@
 # Restaurant Site
 
+[![CI](https://github.com/BENAZIZAMOHAMEDYACINE/restaurant-site/actions/workflows/ci.yml/badge.svg)](https://github.com/BENAZIZAMOHAMEDYACINE/restaurant-site/actions/workflows/ci.yml)
+![Node.js 22](https://img.shields.io/badge/Node.js-22-339933?logo=node.js&logoColor=white)
+![React 18](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
+![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
+
 Site vitrine pour restaurants et cafés, livré avec un **back-office de service** : réservations, carte en temps réel, appels depuis les tables par QR code et demandes de privatisation.
 
 Un seul serveur Node.js, une base SQLite, aucun service tiers obligatoire.
@@ -45,7 +50,7 @@ Un seul serveur Node.js, une base SQLite, aucun service tiers obligatoire.
 Prérequis : **Node.js 22.5 ou plus récent** (le projet utilise le module SQLite intégré à Node).
 
 ```bash
-git clone <url-du-depot>
+git clone https://github.com/BENAZIZAMOHAMEDYACINE/restaurant-site.git
 cd restaurant-site
 npm install
 npm run build
@@ -111,7 +116,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 
 ```bash
 # sur le serveur, avec Node.js 22 installé
-git clone <url-du-depot> && cd restaurant-site
+git clone https://github.com/BENAZIZAMOHAMEDYACINE/restaurant-site.git && cd restaurant-site
 npm ci && npm run build
 cp .env.example .env   # puis remplir ADMIN_PASSWORD, SESSION_SECRET, NODE_ENV=production, TRUST_PROXY=true
 npm install -g pm2
